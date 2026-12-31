@@ -996,3 +996,13 @@ Only if the standalone app is kept alive (not recommended):
 | Leads `docs/MERGE_PLAN.md` | Plans the other merge direction. Outdated |
 
 Team habit recorded in the project notes: never commit or push without the owner's clear permission.
+
+## Handover files
+
+Settings examples (names only; copy to `.env` and fill in):
+
+- `.env.example`
+
+Documents added for handover or kept in the repository:
+
+- `docs/handover/DCS-Document-Management-System.md`
