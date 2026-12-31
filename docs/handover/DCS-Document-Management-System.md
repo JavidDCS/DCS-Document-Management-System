@@ -1006,3 +1006,264 @@ Settings examples (names only; copy to `.env` and fill in):
 Documents added for handover or kept in the repository:
 
 - `docs/handover/DCS-Document-Management-System.md`
+
+## Appendix: the full settings example (.env.example)
+
+Copy of the file in the repository. It holds names and example values only, never real keys.
+
+```bash
+# ==============================================================================
+# DCS Document Management & Distribution Platform - Environment Configuration
+# ==============================================================================
+# Copy this file to `.env` (never commit `.env` to git).
+#
+# Sections below clearly distinguish between:
+#   1. MANDATORY CORE REQUIREMENTS  --> The API and Web app refuse to start without these.
+#   2. GOOGLE OAUTH: LOGIN (SSO)     --> Google Workspace sign-in via OIDC.
+#   3. GOOGLE OAUTH: GMAIL DISPATCH  --> Sending documents from individual user mailboxes.
+#   4. PRODUCTION & OPTIONAL         --> Settings for live server deployment and tests.
+#   5. LEADS MANAGER INTEGRATION     --> Server-to-server hand-offs from the sister Leads app.
+# ==============================================================================
+
+
+# ==============================================================================
+# 1. MANDATORY CORE REQUIREMENTS (The app WILL NOT RUN without these)
+# ==============================================================================
+
+# ---- Database (PostgreSQL 14+) ----
+# Must be a valid PostgreSQL connection string. The database must exist and user must have full schema rights.
+DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:5432/dcs_docs
+
+# ---- Secrets (Cryptographic Keys) ----
+# CSRF and JWT secrets: Generate high-entropy keys with `openssl rand -base64 48` (minimum 32 characters).
+CSRF_SECRET=REPLACE_WITH_MIN_32_CHAR_SECRET_openssl_rand_base64_48
+JWT_ACCESS_SECRET=REPLACE_WITH_MIN_32_CHAR_SECRET_openssl_rand_base64_48
+
+# Envelope encryption master key: Encrypts every stored file at rest.
+# Must be EXACTLY 32 random bytes, base64 encoded. Generate with: `openssl rand -base64 32`
+# WARNING: Keep a secure offline backup! Losing this key makes all stored files unrecoverable.
+FILE_ENCRYPTION_MASTER_KEY=REPLACE_WITH_EXACTLY_32_BYTE_BASE64_KEY
+
+# Email token encryption key: Encrypts user OAuth refresh tokens at rest.
+# Must be EXACTLY 32 random bytes, base64 encoded, and MUST DIFFER from the file encryption key.
+EMAIL_TOKEN_ENCRYPTION_KEY=REPLACE_WITH_DIFFERENT_32_BYTE_BASE64_KEY
+
+# ---- Storage Directories (Local disk driver) ----
+# Absolute paths outside the git repository; created with strict permissions.
+# On Linux: e.g. /var/lib/dcs-docs/storage and /var/lib/dcs-docs/quarantine (chmod 0700).
+# On Windows: e.g. D:/DCS-Docs-Data/storage and D:/DCS-Docs-Data/quarantine.
+STORAGE_LOCAL_ROOT=/var/lib/dcs-docs/storage
+STORAGE_QUARANTINE_ROOT=/var/lib/dcs-docs/quarantine
+
+# ---- Network Ports and Hosts ----
+# The API, Vite web server, and CORS all read these dynamically.
+API_HOST=127.0.0.1
+API_PORT=7800
+WEB_HOST=127.0.0.1
+WEB_PORT=7801
+
+# ---- Organization & Branding ----
+# Organization / Company display name used across UI headers, page titles, and outbound document emails.
+APP_COMPANY_NAME=DeCircle Solar
+
+# ---- Company Domain ----
+# Only emails belonging to this organization domain are permitted to register or sign in.
+ALLOWED_EMAIL_DOMAIN=decirclesolar.com
+
+# ---- Malware Scanning Policy ----
+# Set to `false` for offline local development without ClamAV.
+# Must be set to `true` on production servers (connects to ClamAV daemon on 127.0.0.1:3310).
+MALWARE_SCAN_ENABLED=false
+
+
+# ==============================================================================
+# 2. GOOGLE OAUTH: WORKSPACE SIGN-IN (OIDC Single Sign-On Login)
+# ==============================================================================
+# Allows employees to sign in to the DCS Portal using their Google Workspace account.
+# 1. In Google Cloud Console (APIs & Services > Credentials), create an OAuth 2.0 Web Application client.
+# 2. Add Authorized Redirect URI: http://127.0.0.1:7801/api/v1/auth/google/callback
+#    (In production: https://<APP_PUBLIC_URL>/api/v1/auth/google/callback)
+# 3. Enable AUTH_GOOGLE_LOGIN_ENABLED=true and paste the Client ID and Secret below.
+
+# Enables or disables the "Sign in with Google" button on the login screen (default: false)
+AUTH_GOOGLE_LOGIN_ENABLED=false
+GOOGLE_LOGIN_ENABLED=false
+
+# Automatically create accounts for first-time Google sign-ins from allowed domains (default: false).
+# When true, employees do not need pre-inviting; they start with the default role.
+# Supported RBAC roles for new accounts:
+#   - VIEWER: Read-only access to documents and document types (safest default)
+#   - SENDER: Read documents and dispatch documents via Gmail mailbox
+#   - ADMIN:  Full administrative management (users, doc types, docs, email)
+# Note: SUPER_ADMIN is reserved for primary owners and cannot be auto-provisioned.
+GOOGLE_AUTO_PROVISION=true
+GOOGLE_AUTO_PROVISION_DEFAULT_ROLE=VIEWER
+
+# Allows standard email + password login alongside Google sign-in (default: true).
+# Set to false to require Google Workspace login exclusively.
+AUTH_PASSWORD_LOGIN_ENABLED=true
+
+# Google OAuth 2.0 Web Client credentials (from Google Cloud Console)
+GOOGLE_CLIENT_ID=your-google-client-id.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=your-google-client-secret
+
+# Optional: explicitly override the callback URI. Defaults to <WEB origin>/api/v1/auth/google/callback
+# GOOGLE_REDIRECT_URI=http://127.0.0.1:7801/api/v1/auth/google/callback
+
+
+# ==============================================================================
+# 3. GOOGLE OAUTH: GMAIL DISPATCH (Sending Documents via User Mailbox)
+# ==============================================================================
+# Allows users to link their corporate Gmail account to send documents (NDAs, contracts)
+# directly from their own mailbox. Uses strictly the scoped `gmail.send` permission.
+# 1. In Google Cloud Console, enable the Gmail API.
+# 2. Create an OAuth 2.0 Client ID for Web Applications.
+# 3. Add Authorized Redirect URI: http://127.0.0.1:7801/api/v1/email/connection/callback
+#    (In production: https://<APP_PUBLIC_URL>/api/v1/email/connection/callback)
+# Note: You can reuse the same Client ID / Secret as above if both redirect URIs are registered.
+
+GMAIL_OAUTH_CLIENT_ID=your-gmail-client-id.apps.googleusercontent.com
+GMAIL_OAUTH_CLIENT_SECRET=your-gmail-client-secret
+
+# Optional: explicitly override redirect URI. Defaults to <WEB origin>/api/v1/email/connection/callback
+# GMAIL_OAUTH_REDIRECT_URI=http://127.0.0.1:7801/api/v1/email/connection/callback
+
+
+# ==============================================================================
+# 4. OPTIONAL, TESTING & PRODUCTION SETTINGS
+# ==============================================================================
+
+# Database used exclusively for automated test suites (vitest). The name MUST end in `_test`.
+DATABASE_URL_TEST=postgresql://USER:PASSWORD@127.0.0.1:5432/dcs_docs_test
+
+# Initial Super Administrator bootstrap credentials (used by: npm run bootstrap:admin -w packages/api)
+SEED_SUPER_ADMIN_EMAIL=admin@decirclesolar.com
+SEED_SUPER_ADMIN_NAME=Administrator
+# SEED_SUPER_ADMIN_PASSWORD=SecurePassword#2026 (only for non-interactive setup; remove afterwards)
+
+# Extra invited users (used by: npm run seed:team -w packages/api). Format: "email:name:role,email:name:role,..."
+# SEED_TEAM_USERS=alice@decirclesolar.com:Alice:SENDER,bob@decirclesolar.com:Bob:SUPER_ADMIN
+# SEED_TEAM_PASSWORD=SecurePassword#2026 (remove both afterwards; requires an existing SUPER_ADMIN already on the database)
+
+# ---- Production Server Deployment Settings ----
+# NODE_ENV=production
+# APP_PUBLIC_URL=https://docs.decirclesolar.com # Public HTTPS URL; CORS and OAuth callbacks derive from it
+# TRUST_PROXY=1                                 # Number of reverse proxies (Nginx/ALB) in front
+# CORS_ORIGIN=https://docs.decirclesolar.com    # Explicit allowed web origins (no wildcard * in prod)
+# CLAMAV_HOST=127.0.0.1
+# CLAMAV_PORT=3310
+# LOG_LEVEL=info
+
+
+# ==============================================================================
+# 5. LEADS MANAGER INTEGRATION (leads.decirclesolar.com -> this app)
+# ==============================================================================
+# Lets the sister "DCS Leads Manager" app create a hand-off (who to email, NDA or Teaser), send the person here
+# with it, and later look up what was actually sent. Unset/empty: every /api/v1/integrations/* route answers 503.
+
+# Shared secret sent as the X-Integration-Key header. Generate with: openssl rand -base64 24 (16+ characters).
+# INTEGRATION_API_KEY=REPLACE_WITH_16_PLUS_CHAR_SHARED_SECRET
+
+# How long a hand-off stays usable before the person must ask Leads Manager to click Send again (default: 60).
+# INTEGRATION_HANDOFF_MINUTES=60
+
+# Per-IP hourly cap on the integration routes (default: 120).
+# RATE_LIMIT_INTEGRATION_MAX_PER_HOUR=120
+
+# Testing only: comma-separated addresses. When set, EVERY outbound email (hand-off or not) may only go to one
+# of these, so a test/staging server can never reach a real client by accident. Leave unset in production.
+# EMAIL_TEST_MODE_ALLOWLIST=you@decirclesolar.com,teammate@decirclesolar.com
+
+
+# ==============================================================================
+# 6. STIRLING-PDF (optional full PDF editor, opened in a new tab)
+# ==============================================================================
+# A self-hosted instance of the open-source Stirling-PDF toolkit (https://github.com/Stirling-Tools/Stirling-PDF).
+# This app never talks to it server-side and never uploads a document to it automatically: staff download the
+# current version here, edit it themselves in the Stirling-PDF tab, then upload the result back as a new version
+# through the normal "Upload new version" flow. Unset/empty: the "Open in PDF editor" button is hidden.
+#
+# Run it locally first (requires Docker Desktop); the -e flag below enables its own login screen, which matters
+# because NDAs and other client documents may pass through this tool and it must not sit open with no login,
+# especially if the container is ever reachable from outside this machine:
+#   docker run -d --name stirling-pdf -p 8081:8080 -e SECURITY_ENABLELOGIN=true stirlingtools/stirling-pdf:latest
+# STIRLING_PDF_URL=http://127.0.0.1:8081
+#
+# API key (read by the API server, not the browser): sign into Stirling-PDF, then Settings > Preferences > API
+# Keys > generate. Lets our backend push the current document straight into Stirling-PDF's storage and hand
+# back a share link, instead of staff manually uploading the file themselves.
+# STIRLING_PDF_API_KEY=REPLACE_WITH_STIRLING_PDF_PERSONAL_API_KEY
+
+# Word template to PDF (the professional way to fill an agreement). Upload the agreement as a Word file with blanks like
+# {{counterparty_name}} on its document page; the app fills the blanks and turns the Word file into a PDF, so the new words
+# have the same font, size and spacing as the rest. This setting says WHO turns Word into PDF:
+#   stirling     = the Stirling-PDF server above (needs STIRLING_PDF_URL and STIRLING_PDF_API_KEY)
+#   libreoffice  = LibreOffice installed on this server (sudo apt install libreoffice-writer fonts-liberation fonts-crosextra-carlito)
+# Leave unset to keep the older "paint a white box over the PDF" way.
+# DOCX_PDF_CONVERTER=stirling
+# The LibreOffice program (only for libreoffice). Default: soffice
+# LIBREOFFICE_BIN=soffice
+# The longest one conversion may take, in milliseconds. Default: 60000
+# DOCX_CONVERT_TIMEOUT_MS=60000
+
+# ================================================================ Other settings
+# Optional. The value shown is the default in packages/api/src/config/envSchema.ts; read that file for allowed values.
+# APP_TIMEZONE=Asia/Kolkata
+# REQUEST_BODY_LIMIT_KB=100
+# CSP_REPORT_URI=
+# COOKIE_SECURE=
+# BCRYPT_COST=12
+# LOGIN_MAX_FAILED_ATTEMPTS=5
+# LOGIN_LOCKOUT_MINUTES=15
+# ACCESS_TOKEN_TTL=10m
+# REFRESH_TOKEN_IDLE_TIMEOUT_MINUTES=480
+# SESSION_ABSOLUTE_TIMEOUT_HOURS=12
+# REFRESH_COOKIE_NAME=dcs_docs_refresh
+# REAUTH_MAX_AGE_SECONDS=300
+# TEMPORARY_PASSWORD_MAX_HOURS=
+# AUTH_GOOGLE_AUTO_PROVISION=false
+# AUTH_GOOGLE_DEFAULT_ROLE=VIEWER
+# ALLOWED_GOOGLE_DOMAINS=
+# STORAGE_DRIVER=local
+# STORAGE_MAX_FILE_SIZE_MB=25
+# STORAGE_ALLOWED_MIME_TYPES=application/pdf
+# OCI_REGION=
+# OCI_NAMESPACE=
+# OCI_BUCKET_NAME=
+# OCI_S3_ENDPOINT=
+# OCI_ACCESS_KEY_ID=
+# OCI_SECRET_ACCESS_KEY=
+# S3_ENDPOINT=
+# S3_REGION=
+# S3_BUCKET_NAME=
+# S3_ACCESS_KEY_ID=
+# S3_SECRET_ACCESS_KEY=
+# S3_FORCE_PATH_STYLE=false
+# FILE_ENCRYPTION_KEY_ID=
+# FILE_ENCRYPTION_PREVIOUS_KEYS=
+# CLAMAV_TIMEOUT_MS=60000
+# PDF_ACTIVE_CONTENT_POLICY=block
+# EMAIL_MAX_ATTACHMENT_TOTAL_MB=20
+# JOBS_ENABLED=true
+# JOBS_MAX_ATTEMPTS=8
+# JOBS_LEASE_MS=60000
+# JOBS_POLL_INTERVAL_MS=2000
+# RATE_LIMIT_WINDOW_MINUTES=15
+# RATE_LIMIT_API_MAX_PER_IP=600
+# RATE_LIMIT_LOGIN_MAX=20
+# RATE_LIMIT_REFRESH_MAX=120
+# RATE_LIMIT_UPLOAD_MAX_PER_HOUR=30
+# RATE_LIMIT_DOWNLOAD_MAX_PER_HOUR=100
+# RATE_LIMIT_SEND_MAX_PER_HOUR=50
+# RATE_LIMIT_PUBLIC_REVIEW_MAX_PER_HOUR=60
+# RATE_LIMIT_PUBLIC_COMMENT_MAX_PER_HOUR=5
+# Web build and dev server
+# VITE_ALLOWED_EMAIL_DOMAIN=
+# VITE_COMPANY_NAME=
+# VITE_APP_PUBLIC_URL=
+# VITE_AUTH_GOOGLE_LOGIN_ENABLED=
+# VITE_AUTH_PASSWORD_LOGIN_ENABLED=
+# VITE_STIRLING_PDF_URL=
+# VITE_API_TARGET=
+# PDF_USE_CUSTOM_FONT=
+```
